@@ -16,6 +16,21 @@ const FULFILLMENT_ORDERS_QUERY = `#graphql
     }
   }
 `;
+const ORDER_TABLE_DETAILS_QUERY = `#graphql
+  query OrderTableDetails($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on Order {
+        id
+        customer { firstName lastName }
+        currentTotalPriceSet { shopMoney { amount currencyCode } }
+        lineItems(first: 5) {
+          nodes { name quantity }
+          pageInfo { hasNextPage }
+        }
+      }
+    }
+  }
+`;
 const FULFILLMENT_MUTATION = `#graphql
   mutation CreateFulfillment($fulfillment: FulfillmentInput!) {
     fulfillmentCreate(fulfillment: $fulfillment) {
@@ -43,7 +58,28 @@ export const loader = async ({ request }) => {
     take: 50,
     select: { orderGid: true, name: true, createdAt: true, fulfillmentStatus: true },
   });
-  return { orders: orders.map((order) => ({ ...order, id: order.orderGid })) };
+  const details = orders.length
+    ? await graphqlData(await admin.graphql(ORDER_TABLE_DETAILS_QUERY, {
+      variables: { ids: orders.map((order) => order.orderGid) },
+    }))
+    : { nodes: [] };
+  const detailsById = new Map((details.nodes || []).filter(Boolean).map((order) => [order.id, order]));
+  return {
+    orders: orders.map((order) => {
+      const detail = detailsById.get(order.orderGid);
+      const name = [detail?.customer?.firstName, detail?.customer?.lastName].filter(Boolean).join(" ");
+      const total = detail?.currentTotalPriceSet?.shopMoney;
+      return {
+        ...order,
+        id: order.orderGid,
+        customerName: name || "Guest",
+        totalAmount: total?.amount ?? null,
+        currencyCode: total?.currencyCode ?? null,
+        products: detail?.lineItems?.nodes ?? [],
+        hasMoreProducts: detail?.lineItems?.pageInfo?.hasNextPage ?? false,
+      };
+    }),
+  };
 };
 
 export const action = async ({ request }) => {
@@ -116,6 +152,14 @@ export default function OrdersPage() {
   const [company, setCompany] = useState("");
   const resourceName = useMemo(() => ({ singular: "order", plural: "orders" }), []);
   const loading = fetcher.state !== "idle";
+  const formatAmount = (amount, currencyCode) => {
+    if (amount == null || !currencyCode) return "—";
+    try {
+      return new Intl.NumberFormat(undefined, { style: "currency", currency: currencyCode }).format(Number(amount));
+    } catch {
+      return `${amount} ${currencyCode}`;
+    }
+  };
 
   useEffect(() => {
     const timer = setInterval(() => revalidator.revalidate(), 15000);
@@ -131,6 +175,20 @@ export default function OrdersPage() {
   const rowMarkup = orders.map((order, index) => (
     <IndexTable.Row id={order.id} key={order.id} position={index} selected={selected.includes(order.id)}>
       <IndexTable.Cell><Text as="span" fontWeight="semibold">{order.name}</Text></IndexTable.Cell>
+      <IndexTable.Cell>{order.customerName}</IndexTable.Cell>
+      <IndexTable.Cell>{formatAmount(order.totalAmount, order.currencyCode)}</IndexTable.Cell>
+      <IndexTable.Cell>
+        <BlockStack gap="100">
+          {order.products.length
+            ? order.products.map((product, productIndex) => (
+              <Text as="span" key={`${product.name}-${productIndex}`}>
+                {product.quantity} × {product.name}
+              </Text>
+            ))
+            : <Text as="span" tone="subdued">—</Text>}
+          {order.hasMoreProducts && <Text as="span" tone="subdued">More products…</Text>}
+        </BlockStack>
+      </IndexTable.Cell>
       <IndexTable.Cell>{new Date(order.createdAt).toLocaleDateString()}</IndexTable.Cell>
       <IndexTable.Cell>{order.fulfillmentStatus || "UNFULFILLED"}</IndexTable.Cell>
     </IndexTable.Row>
@@ -164,7 +222,14 @@ export default function OrdersPage() {
                   ? [...new Set([...current, selection])]
                   : current.filter((id) => id !== selection));
               }}
-              headings={[{ title: "Order" }, { title: "Date" }, { title: "Fulfillment status" }]}
+              headings={[
+                { title: "Order" },
+                { title: "Customer" },
+                { title: "Total" },
+                { title: "Products" },
+                { title: "Date" },
+                { title: "Fulfillment status" },
+              ]}
             >
               {rowMarkup}
             </IndexTable>
