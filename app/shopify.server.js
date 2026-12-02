@@ -28,22 +28,30 @@ const shopify = shopifyApp({
       // Persist the OAuth credentials first. A shop-details query can fail when
       // scopes are missing or Shopify has a transient API error; it must not
       // prevent the install itself from being recorded.
-      await prisma.shop.upsert({
-        where: { shop: session.shop },
-        create: {
-          shop: session.shop,
-          accessToken: session.accessToken,
-          installed: true,
-          status: "installed",
-          uninstalledAt: null,
-        },
-        update: {
-          accessToken: session.accessToken,
-          installed: true,
-          status: "installed",
-          uninstalledAt: null,
-        },
-      });
+      try {
+        await prisma.shop.upsert({
+          where: { shop: session.shop },
+          create: {
+            shop: session.shop,
+            accessToken: session.accessToken,
+            installed: true,
+            status: "installed",
+            uninstalledAt: null,
+          },
+          update: {
+            accessToken: session.accessToken,
+            installed: true,
+            status: "installed",
+            uninstalledAt: null,
+          },
+        });
+      } catch (error) {
+        // Don't turn an otherwise valid Shopify authentication into a 500.
+        // Keep the failure visible in server logs so DB/migration issues can be
+        // diagnosed and corrected without losing the OAuth session.
+        console.error(`Unable to persist shop ${session.shop} after auth:`, error);
+        return;
+      }
 
       // Shop profile fields are optional enrichment. Keep credentials saved
       // even if the Admin API request fails, and populate them when available.
