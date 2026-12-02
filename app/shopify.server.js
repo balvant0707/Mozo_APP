@@ -25,26 +25,9 @@ const shopify = shopifyApp({
     : {}),
   hooks: {
     afterAuth: async ({ session, admin }) => {
-      const response = await admin.graphql(`#graphql
-        query ShopForAppRecord {
-          shop {
-            name
-            email
-            contactEmail
-            primaryDomain { host }
-            billingAddress { country city phone }
-            currencyCode
-            plan { displayName }
-          }
-        }
-      `);
-      const { data, errors } = await response.json();
-
-      if (errors?.length) {
-        throw new Error(`Unable to load shop details: ${errors.map(({ message }) => message).join(", ")}`);
-      }
-
-      const shopDetails = data?.shop;
+      // Persist the OAuth credentials first. A shop-details query can fail when
+      // scopes are missing or Shopify has a transient API error; it must not
+      // prevent the install itself from being recorded.
       await prisma.shop.upsert({
         where: { shop: session.shop },
         create: {
@@ -52,33 +35,59 @@ const shopify = shopifyApp({
           accessToken: session.accessToken,
           installed: true,
           status: "installed",
-          email: shopDetails?.email ?? null,
-          contactEmail: shopDetails?.contactEmail ?? null,
-          name: shopDetails?.name ?? null,
-          country: shopDetails?.billingAddress?.country ?? null,
-          city: shopDetails?.billingAddress?.city ?? null,
-          currency: shopDetails?.currencyCode ?? null,
-          phone: shopDetails?.billingAddress?.phone ?? null,
-          primaryDomain: shopDetails?.primaryDomain?.host ?? null,
-          plan: shopDetails?.plan?.displayName ?? null,
           uninstalledAt: null,
         },
         update: {
           accessToken: session.accessToken,
           installed: true,
           status: "installed",
-          email: shopDetails?.email ?? undefined,
-          contactEmail: shopDetails?.contactEmail ?? undefined,
-          name: shopDetails?.name ?? undefined,
-          country: shopDetails?.billingAddress?.country ?? undefined,
-          city: shopDetails?.billingAddress?.city ?? undefined,
-          currency: shopDetails?.currencyCode ?? undefined,
-          phone: shopDetails?.billingAddress?.phone ?? undefined,
-          primaryDomain: shopDetails?.primaryDomain?.host ?? undefined,
-          plan: shopDetails?.plan?.displayName ?? undefined,
           uninstalledAt: null,
         },
       });
+
+      // Shop profile fields are optional enrichment. Keep credentials saved
+      // even if the Admin API request fails, and populate them when available.
+      try {
+        const response = await admin.graphql(`#graphql
+          query ShopForAppRecord {
+            shop {
+              name
+              email
+              contactEmail
+              primaryDomain { host }
+              billingAddress { country city phone }
+              currencyCode
+              plan { displayName }
+            }
+          }
+        `);
+        const { data, errors } = await response.json();
+
+        if (errors?.length) {
+          console.error("Unable to load shop profile after install:", errors);
+          return;
+        }
+
+        const shopDetails = data?.shop;
+        if (!shopDetails) return;
+
+        await prisma.shop.update({
+          where: { shop: session.shop },
+          data: {
+            email: shopDetails.email ?? undefined,
+            contactEmail: shopDetails.contactEmail ?? undefined,
+            name: shopDetails.name ?? undefined,
+            country: shopDetails.billingAddress?.country ?? undefined,
+            city: shopDetails.billingAddress?.city ?? undefined,
+            currency: shopDetails.currencyCode ?? undefined,
+            phone: shopDetails.billingAddress?.phone ?? undefined,
+            primaryDomain: shopDetails.primaryDomain?.host ?? undefined,
+            plan: shopDetails.plan?.displayName ?? undefined,
+          },
+        });
+      } catch (error) {
+        console.error("Unable to load shop profile after install:", error);
+      }
     },
   },
 });
