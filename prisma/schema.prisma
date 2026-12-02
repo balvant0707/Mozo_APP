@@ -32,7 +32,6 @@ model Session {
   refreshToken        String?
   refreshTokenExpires DateTime?
 
-  @@map("session")
 }
 
 model shop {

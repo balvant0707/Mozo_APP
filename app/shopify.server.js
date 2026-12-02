@@ -14,6 +14,8 @@ const shopify = shopifyApp({
   scopes: process.env.SCOPES?.split(","),
   appUrl: process.env.SHOPIFY_APP_URL || "",
   authPathPrefix: "/auth",
+  // `tableName` is the Prisma Client delegate (`prisma.session`), not the
+  // physical MySQL identifier. The default correctly resolves that delegate.
   sessionStorage: new PrismaSessionStorage(prisma),
   distribution: AppDistribution.AppStore,
   future: {
