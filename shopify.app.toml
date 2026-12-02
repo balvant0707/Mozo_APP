@@ -1,7 +1,7 @@
 # Learn more about configuring your app at https://shopify.dev/docs/apps/tools/cli/configuration
 
 client_id = "6f2d73766c85b113b7e531f28eb6ad61"
-application_url = "https://mozo-app-three.vercel.app"
+application_url = "https://mozo-iyv0l6xpz-rudras-projects-533393fb.vercel.app/"
 embedded = true
 name = "Order Management"
 
@@ -22,9 +22,9 @@ scopes = "read_orders,write_orders,read_fulfillments,write_fulfillments"
 
 [auth]
 redirect_urls = [
-  "https://mozo-app-three.vercel.app/auth/callback",
-  "https://mozo-app-three.vercel.app/shopify/callback",
-  "https://mozo-app-three.vercel.app/api/auth/callback"
+  "https://mozo-iyv0l6xpz-rudras-projects-533393fb.vercel.app//auth/callback",
+  "https://mozo-iyv0l6xpz-rudras-projects-533393fb.vercel.app//shopify/callback",
+  "https://mozo-iyv0l6xpz-rudras-projects-533393fb.vercel.app//api/auth/callback"
 ]
 
 [build]
