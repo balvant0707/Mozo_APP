@@ -1,6 +1,6 @@
--- Ensure the canonical table name expected by the configured Shopify Prisma
--- session adapter exists, even if an earlier migration history was incomplete.
-CREATE TABLE IF NOT EXISTS `Session` (
+-- Ensure the lowercase physical table expected by Shopify's Prisma session
+-- adapter exists, including databases where earlier migrations diverged.
+CREATE TABLE IF NOT EXISTS `session` (
     `id` VARCHAR(191) NOT NULL,
     `shop` VARCHAR(191) NOT NULL,
     `state` VARCHAR(191) NOT NULL,
