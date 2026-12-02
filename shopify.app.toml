@@ -6,7 +6,7 @@ embedded = true
 name = "Order Management"
 
 [webhooks]
-api_version = "2027-01"
+api_version = "2026-04"
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/app/uninstalled"
@@ -16,9 +16,36 @@ api_version = "2027-01"
   uri = "/webhooks/app/scopes_update"
   topics = [ "app/scopes_update" ]
 
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders_create"
+  topics = [ "orders/create" ]
+  include_fields = [ "id", "name", "created_at", "updated_at", "fulfillment_status" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders_updated"
+  topics = [ "orders/updated" ]
+  include_fields = [ "id", "name", "created_at", "updated_at", "fulfillment_status" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders_cancelled"
+  topics = [ "orders/cancelled" ]
+  include_fields = [ "id" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers_data_request"
+  compliance_topics = [ "customers/data_request" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/customers_redact"
+  compliance_topics = [ "customers/redact" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/shop_redact"
+  compliance_topics = [ "shop/redact" ]
+
 [access_scopes]
 # Learn more at https://shopify.dev/docs/apps/tools/cli/configuration#access_scopes
-scopes = "read_orders,write_orders,read_fulfillments,write_fulfillments"
+scopes = "read_orders,write_orders,read_merchant_managed_fulfillment_orders,write_merchant_managed_fulfillment_orders"
 
 [auth]
 

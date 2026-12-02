@@ -81,6 +81,14 @@ Please read the [documentation for @shopify/shopify-app-remix](https://www.npmjs
 
 ## Deployment
 
+### Production runtime requirements
+
+The build step generates Prisma Client and the Remix bundle without connecting to MySQL. Before a deployment receives traffic, run `npm run setup` as a release/migration step with the production `DATABASE_URL` configured. Do not use a loopback database address such as `127.0.0.1` from Vercel; use a managed MySQL endpoint reachable from the application.
+
+Set `RESEND_API_KEY` and `PRIVACY_FROM_EMAIL` in the production environment to deliver Shopify customer data-request reports to each store's contact email. The sender address must be verified with Resend. The app returns a retryable error to Shopify until this delivery path is configured.
+
+The app requests order read/write access and merchant-managed fulfillment-order read/write access. Stores must grant these scopes when installing or reauthorizing the app. Fulfillment orders controlled by third-party fulfillment services cannot be fulfilled by this app.
+
 ### Application Storage
 
 This template uses [Prisma](https://www.prisma.io/) to store session data, by default using an [SQLite](https://www.sqlite.org/index.html) database.

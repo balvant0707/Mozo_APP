@@ -7,18 +7,11 @@ export const action = async ({ request }) => {
   console.log(`Received ${topic} webhook for ${shop}`);
 
   // Webhooks can be retried, and Shopify may omit the session after uninstall.
-  // Always clear stored credentials and mark the shop uninstalled.
+  // Revoke credentials and delete all shop data immediately; operations are idempotent.
   await db.$transaction([
     db.session.deleteMany({ where: { shop } }),
-    db.shop.updateMany({
-      where: { shop },
-      data: {
-        accessToken: null,
-        installed: false,
-        status: "uninstalled",
-        uninstalledAt: new Date(),
-      },
-    }),
+    db.orderSnapshot.deleteMany({ where: { shop } }),
+    db.shop.deleteMany({ where: { shop } }),
   ]);
 
   return new Response();

@@ -55,4 +55,18 @@ model shop {
   onboardedAt             DateTime?
   uninstalledAt           DateTime?
   announcementEmailSentAt DateTime?
+  ordersInitializedAt     DateTime?
+}
+
+model OrderSnapshot {
+  id                Int      @id @default(autoincrement())
+  shop              String   @db.VarChar(191)
+  orderGid          String   @db.VarChar(191)
+  name              String   @db.VarChar(64)
+  fulfillmentStatus String?  @db.VarChar(32)
+  createdAt         DateTime
+  updatedAt         DateTime
+
+  @@unique([shop, orderGid])
+  @@index([shop, fulfillmentStatus, createdAt])
 }

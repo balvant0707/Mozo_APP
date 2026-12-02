@@ -6,12 +6,18 @@ import {
 } from "@shopify/shopify-app-remix/server";
 import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prisma";
 import prisma from "./db.server";
+import { bootstrapRecentOrders } from "./lib/order-webhook.server";
 
 const shopify = shopifyApp({
   apiKey: process.env.SHOPIFY_API_KEY,
   apiSecretKey: process.env.SHOPIFY_API_SECRET || "",
-  apiVersion: ApiVersion.January25,
-  scopes: process.env.SCOPES?.split(","),
+  apiVersion: ApiVersion.April26,
+  scopes: [
+    "read_orders",
+    "write_orders",
+    "read_merchant_managed_fulfillment_orders",
+    "write_merchant_managed_fulfillment_orders",
+  ],
   appUrl: process.env.SHOPIFY_APP_URL || "",
   authPathPrefix: "/auth",
   // `tableName` is the Prisma Client delegate (`prisma.session`), not the
@@ -40,6 +46,7 @@ const shopify = shopifyApp({
             uninstalledAt: null,
           },
           update: {
+            shop: session.shop,
             accessToken: session.accessToken,
             installed: true,
             status: "installed",
@@ -53,55 +60,38 @@ const shopify = shopifyApp({
         throw error;
       }
 
-      // Shop profile fields are optional enrichment. Keep credentials saved
-      // even if the Admin API request fails, and populate them when available.
+      // Retain only the store's contact channel needed to deliver privacy
+      // exports. The profile is deleted as part of uninstall/redaction cleanup.
       try {
         const response = await admin.graphql(`#graphql
-          query ShopForAppRecord {
-            shop {
-              name
-              email
-              contactEmail
-              primaryDomain { host }
-              billingAddress { country city phone }
-              currencyCode
-              plan { displayName }
-            }
-          }
+          query StorePrivacyContact { shop { email contactEmail } }
         `);
         const { data, errors } = await response.json();
-
-        if (errors?.length) {
-          console.error("Unable to load shop profile after install:", errors);
-          return;
-        }
-
-        const shopDetails = data?.shop;
-        if (!shopDetails) return;
-
+        if (errors?.length) throw new Error(errors.map((item) => item.message).join("; "));
         await prisma.shop.update({
           where: { shop: session.shop },
           data: {
-            email: shopDetails.email ?? undefined,
-            contactEmail: shopDetails.contactEmail ?? undefined,
-            name: shopDetails.name ?? undefined,
-            country: shopDetails.billingAddress?.country ?? undefined,
-            city: shopDetails.billingAddress?.city ?? undefined,
-            currency: shopDetails.currencyCode ?? undefined,
-            phone: shopDetails.billingAddress?.phone ?? undefined,
-            primaryDomain: shopDetails.primaryDomain?.host ?? undefined,
-            plan: shopDetails.plan?.displayName ?? undefined,
+            email: data?.shop?.email ?? null,
+            contactEmail: data?.shop?.contactEmail ?? null,
           },
         });
       } catch (error) {
-        console.error("Unable to load shop profile after install:", error);
+        console.error(`Unable to save privacy contact for ${session.shop}:`, error);
+      }
+
+      // Bootstrap a bounded cache once per authorization. Subsequent changes
+      // arrive through Shopify's orders/create and orders/updated webhooks.
+      try {
+        await bootstrapRecentOrders(admin, session.shop);
+      } catch (error) {
+        console.error(`Unable to bootstrap recent orders for ${session.shop}:`, error);
       }
     },
   },
 });
 
 export default shopify;
-export const apiVersion = ApiVersion.January25;
+export const apiVersion = ApiVersion.April26;
 export const addDocumentResponseHeaders = shopify.addDocumentResponseHeaders;
 export const authenticate = shopify.authenticate;
 export const unauthenticated = shopify.unauthenticated;
