@@ -4,7 +4,7 @@ const INITIAL_ORDERS_QUERY = `#graphql
   query InitialUnfulfilledOrders {
     orders(first: 50, sortKey: CREATED_AT, reverse: true,
       query: "fulfillment_status:unfulfilled OR fulfillment_status:partial") {
-      edges { node { id name createdAt updatedAt fulfillmentStatus } }
+      edges { node { id name createdAt updatedAt displayFulfillmentStatus } }
     }
   }
 `;
@@ -35,7 +35,9 @@ export async function upsertOrderSnapshot(shop, payload) {
     ? new Date(payload.created_at || payload.createdAt) : new Date();
   const updatedAt = payload.updated_at || payload.updatedAt
     ? new Date(payload.updated_at || payload.updatedAt) : createdAt;
-  const fulfillmentStatus = String(payload.fulfillment_status || payload.fulfillmentStatus || "UNFULFILLED").toUpperCase();
+  const fulfillmentStatus = String(
+    payload.fulfillment_status || payload.displayFulfillmentStatus || payload.fulfillmentStatus || "UNFULFILLED",
+  ).toUpperCase();
   if (["FULFILLED", "CANCELLED"].includes(fulfillmentStatus)) {
     await db.orderSnapshot.deleteMany({ where: { shop, orderGid } });
     return;
