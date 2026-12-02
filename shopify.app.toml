@@ -21,7 +21,11 @@ api_version = "2027-01"
 scopes = "read_orders,write_orders,read_fulfillments,write_fulfillments"
 
 [auth]
-redirect_urls = [ "https://mozo-app-three.vercel.app/api/auth" ]
+redirect_urls = [
+  "https://mozo-app-three.vercel.app/auth/callback",
+  "https://mozo-app-three.vercel.app/shopify/callback",
+  "https://mozo-app-three.vercel.app/api/auth/callback"
+]
 
 [build]
 automatically_update_urls_on_dev = true
