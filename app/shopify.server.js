@@ -25,56 +25,27 @@ const shopify = shopifyApp({
     : {}),
   hooks: {
     afterAuth: async ({ session, admin }) => {
-      // Keep the Shopify session (used by PrismaSessionStorage) and the app's
-      // shop record synchronized after OAuth/token exchange.
-      const sessionData = {
-        id: session.id,
-        shop: session.shop,
-        state: session.state,
-        isOnline: session.isOnline,
-        scope: session.scope ?? null,
-        expires: session.expires ?? null,
-        accessToken: session.accessToken,
-        userId: session.onlineAccessInfo?.associated_user?.id
-          ? BigInt(session.onlineAccessInfo.associated_user.id)
-          : null,
-        firstName: session.onlineAccessInfo?.associated_user?.first_name ?? null,
-        lastName: session.onlineAccessInfo?.associated_user?.last_name ?? null,
-        email: session.onlineAccessInfo?.associated_user?.email ?? null,
-        accountOwner: session.onlineAccessInfo?.associated_user?.account_owner ?? false,
-        locale: session.onlineAccessInfo?.associated_user?.locale ?? null,
-        collaborator: session.onlineAccessInfo?.associated_user?.collaborator ?? false,
-        emailVerified: session.onlineAccessInfo?.associated_user?.email_verified ?? false,
-        refreshToken: session.refreshToken ?? null,
-        refreshTokenExpires: session.refreshTokenExpires ?? null,
-      };
-
+      // Shopify's PrismaSessionStorage has already persisted this session
+      // before invoking afterAuth. Only persist the app-specific shop record.
       try {
-        await prisma.$transaction([
-          prisma.session.upsert({
-            where: { id: session.id },
-            create: sessionData,
-            update: sessionData,
-          }),
-          prisma.shop.upsert({
-            where: { shop: session.shop },
-            create: {
-              shop: session.shop,
-              accessToken: session.accessToken,
-              installed: true,
-              status: "installed",
-              uninstalledAt: null,
-            },
-            update: {
-              accessToken: session.accessToken,
-              installed: true,
-              status: "installed",
-              uninstalledAt: null,
-            },
-          }),
-        ]);
+        await prisma.shop.upsert({
+          where: { shop: session.shop },
+          create: {
+            shop: session.shop,
+            accessToken: session.accessToken,
+            installed: true,
+            status: "installed",
+            uninstalledAt: null,
+          },
+          update: {
+            accessToken: session.accessToken,
+            installed: true,
+            status: "installed",
+            uninstalledAt: null,
+          },
+        });
       } catch (error) {
-        console.error(`Unable to persist shop/session for ${session.shop} after auth:`, error);
+        console.error(`Unable to persist shop ${session.shop} after auth:`, error);
         // Let Shopify's auth handler return its normal error response. A silent
         // return would make the install appear successful while rows are missing.
         throw error;
