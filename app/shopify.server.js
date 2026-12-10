@@ -15,6 +15,9 @@ const shopify = shopifyApp({
   scopes: [
     "read_orders",
     "write_orders",
+    "read_customers",
+    "read_products",
+    "write_order_edits",
     "read_locations",
     "read_merchant_managed_fulfillment_orders",
     "write_merchant_managed_fulfillment_orders",
